@@ -12,11 +12,10 @@
  */
 /* istanbul ignore file: Redux stuff.*/
 
-import { applyMiddleware, createStore } from 'redux';
-// tslint:disable-next-line:import-name
+import { applyMiddleware, createStore, Middleware } from 'redux';
 import thunk from 'redux-thunk';
 import { createBackgroundStore } from 'redux-webext';
-import { ReduxConstants } from '../typings/ReduxConstants';
+import { ReduxAction, ReduxConstants } from '../typings/ReduxConstants';
 import {
   addExpression,
   clearActivities,
@@ -33,17 +32,11 @@ import {
 } from './Actions';
 import reducer from './Reducers';
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const consoleMessages = (store: any) => (next: any) => (action: any) => {
-  // console.log(
-  //   `dispatching action => ${action.type}
-  // payload => ${JSON.stringify(action.payload)}`,
-  // );
-
+const consoleMessages: Middleware = () => (next) => (action: ReduxAction) => {
   return next(action);
 };
 
-const actions: { [key in ReduxConstants]?: any } = {
+const actions: Partial<Record<ReduxConstants, unknown>> = {
   ADD_EXPRESSION: addExpression,
   CLEAR_ACTIVITY_LOG: clearActivities,
   CLEAR_EXPRESSIONS: clearExpressions,
@@ -58,7 +51,7 @@ const actions: { [key in ReduxConstants]?: any } = {
   UPDATE_SETTING: updateSetting,
 };
 
-export default (state = {}): any => {
+export default (state = {} as Partial<State>): ReturnType<typeof createBackgroundStore> => {
   return createBackgroundStore({
     actions,
     store: createStore(reducer, state, applyMiddleware(thunk, consoleMessages)),

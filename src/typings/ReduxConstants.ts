@@ -77,7 +77,7 @@ export type ON_STARTUP = Readonly<{
 }>;
 export type ADD_CACHE = Readonly<{
   type: ReduxConstants.ADD_CACHE;
-  payload: { [k: string]: any };
+  payload: { key: string; value: unknown };
 }>;
 export type INCREMENT_COOKIE_DELETED_COUNTER = Readonly<{
   type: ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER;

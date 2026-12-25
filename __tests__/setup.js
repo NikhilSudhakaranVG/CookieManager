@@ -57,6 +57,18 @@ const apis = {
     ],
     events: ['onClicked'],
   },
+  action: {
+    fn: [
+      'getBadgeText',
+      'getTitle',
+      'setBadgeBackgroundColor',
+      'setBadgeText',
+      'setBadgeTextColor',
+      'setIcon',
+      'setTitle',
+    ],
+    events: ['onClicked'],
+  },
   browsingData: {
     fn: [
       'remove',

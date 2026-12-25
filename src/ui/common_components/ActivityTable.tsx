@@ -133,10 +133,10 @@ const restoreCookies = async (
   state: State,
   log: ActivityLog,
   onRemoveActivity: ActivityAction,
-) => {
+): Promise<void> => {
   const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
   const cleanReasonObjsArrays = Object.values(log.storeIds);
-  const promiseArr = [];
+  const promiseArr: Promise<browser.cookies.Cookie | null>[] = [];
   cadLog(
     {
       msg: `ActivityTable.restoreCookies:  Restoring Cookies for triggered ActivityLog entry`,
@@ -206,31 +206,33 @@ const restoreCookies = async (
       promiseArr.push(browser.cookies.set(cookieProperties));
     }
   }
-  try {
-    // If any error/rejection was thrown, the rest of the promises are not processed.
-    // FUTURE:  Use https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/allSettled to process all regardless of rejection. ** Perhaps too early to implement at this time 2020-May-03 **
-    await Promise.all(promiseArr).catch((e) => {
-      throwErrorNotification(
-        e,
-        getSetting(state, SettingID.NOTIFY_DURATION) as number,
-      );
-      cadLog(
-        {
-          msg:
-            'An Error occurred while trying to restore cookie(s).  The rest of the cookies to restore are not processed.',
-          type: 'error',
-          x: e,
-        },
-        debug,
-      );
-      throw e;
-    });
-  } catch (e) {
-    // eslint-disable-next-line no-console
-    console.error(e);
-    return;
+
+  // Promise.allSettled processes every cookie restore regardless of individual
+  // rejections (replaces the older Promise.all + try/catch that short-circuited).
+  const results = await Promise.allSettled(promiseArr);
+  const failures = results.filter(
+    (r): r is PromiseRejectedResult => r.status === 'rejected',
+  );
+  if (failures.length > 0) {
+    const firstError =
+      failures[0].reason instanceof Error
+        ? failures[0].reason
+        : new Error(String(failures[0].reason));
+    throwErrorNotification(
+      firstError,
+      getSetting(state, SettingID.NOTIFY_DURATION) as number,
+    );
+    cadLog(
+      {
+        msg:
+          'One or more cookie restores failed.  Successfully restored cookies are kept.',
+        type: 'error',
+        x: { failures: failures.length, total: results.length },
+      },
+      debug,
+    );
   }
-  // Restore didn't fail
+  // Restore attempted (partial success still counts)
   onRemoveActivity(log);
 };
 

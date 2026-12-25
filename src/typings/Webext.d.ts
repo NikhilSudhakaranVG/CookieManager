@@ -85,4 +85,29 @@ declare namespace browser.tabs {
   }
 }
 
+// Manifest V3: browser.action replaces browser.browserAction.
+declare namespace browser.action {
+  function setTitle(details: {
+    title: string;
+    tabId?: number;
+  }): Promise<void>;
+  function getTitle(details: { tabId?: number }): Promise<string>;
+  function setIcon(details: {
+    path: { [key: string]: string };
+    tabId?: number;
+  }): Promise<void>;
+  function setBadgeText(details: {
+    text: string;
+    tabId?: number;
+  }): Promise<void>;
+  function setBadgeTextColor(details: {
+    color: string;
+    tabId?: number;
+  }): Promise<void>;
+  function setBadgeBackgroundColor(details: {
+    color: string;
+    tabId?: number;
+  }): Promise<void>;
+}
+
 declare module 'redux-webext';

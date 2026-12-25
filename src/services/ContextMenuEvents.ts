@@ -285,7 +285,9 @@ export default class ContextMenuEvents extends StoreUser {
         ...createProperties,
         contexts: createProperties.contexts
           ? createProperties.contexts
-          : ['browser_action', 'page'],
+          : // Manifest V3: "action" replaces the MV2 "browser_action" context.
+            // web-ext-types does not yet list "action" in ContextType, so cast.
+            (['action', 'page'] as unknown as browser.menus.ContextType[]),
       },
       ContextMenuEvents.onCreatedOrUpdated,
     );

@@ -24,6 +24,14 @@ export const SITEDATATYPES = [
   SiteDataType.SERVICEWORKERS,
 ];
 
+/**
+ * Cache for compiled glob-to-regex conversions.
+ * globExpressionToRegExp is a pure function (same input => same output),
+ * so caching by the input string avoids redundant recompilation on the
+ * hot path (every tab update / cookie change re-matches expressions).
+ */
+const globToRegExpCache = new Map<string, string>();
+
 /* --- FUNCTIONS --- */
 /**
  * Console Log Outputs - Mostly For Debugging
@@ -32,27 +40,23 @@ export const cadLog = (x: CADLogItem, output: boolean): void => {
   if (!x.msg || x.msg.trim() === '') return;
   if (!output) return;
   const h = `CAD_${browser.runtime.getManifest().version}`;
-  const cOut = [
-    // eslint-disable-next-line no-console
-    console.debug,
-    // eslint-disable-next-line no-console
-    console.error,
-    // eslint-disable-next-line no-console
-    console.info,
-    // eslint-disable-next-line no-console
-    console.log,
-    // eslint-disable-next-line no-console
-    console.warn,
-  ];
-  const cTypes = ['debug', 'error', 'info', 'log', 'warn'];
   let type = (x.type || 'debug').toLowerCase();
-  if (!cTypes.includes(type)) {
+  const validTypes = ['debug', 'error', 'info', 'log', 'warn'];
+  const consoleFn: Record<string, typeof console.log> = {
+    debug: console.debug,
+    error: console.error,
+    info: console.info,
+    log: console.log,
+    warn: console.warn,
+  };
+  if (!validTypes.includes(type)) {
     // eslint-disable-next-line no-console
     console.error(
       `${h} - Invalid Console Output Type given [ ${type} ].  Using [debug] instead.`,
     );
     type = 'debug';
   }
+  const fn = consoleFn[type];
   // Try to determine what type of object it is.
   const tx = typeof x.x;
   let data = '';
@@ -76,7 +80,7 @@ export const cadLog = (x: CADLogItem, output: boolean): void => {
       break;
   }
   // Output to console.
-  cOut[cTypes.indexOf(type)](`${h} - ${type} - ${x.msg}\n${data}`);
+  fn(`${h} - ${type} - ${x.msg}\n${data}`);
 };
 
 /**
@@ -111,7 +115,7 @@ export const convertVersionToNumber = (version?: string): number => {
  * @param action The EventListenerAction (add/remove).
  */
 export const eventListenerActions = (
-  event: EvListener<any>,
+  event: EvListener<(...args: any[]) => void>,
   listener: (...args: any[]) => void,
   action: EventListenerAction,
 ): void => {
@@ -497,18 +501,24 @@ export const getStoreId = (state: State, storeId: string): string => {
  * Converts a expression to its regular expression equivalent
  */
 export const globExpressionToRegExp = (glob: string): string => {
+  const cached = globToRegExpCache.get(glob);
+  if (cached !== undefined) return cached;
+
   const normalizedGlob = glob.trim();
   if (normalizedGlob.slice(0, 1) === '/' && normalizedGlob.slice(-1) === '/') {
     // Treat /str/ as regular expression str
+    globToRegExpCache.set(glob, normalizedGlob.slice(1, -1));
     return normalizedGlob.slice(1, -1);
   }
   const wildStart = normalizedGlob.startsWith('*.');
 
-  return `${`${wildStart ? '(^|.)' : '^'}${normalizedGlob.slice(
+  const result = `${`${wildStart ? '(^|.)' : '^'}${normalizedGlob.slice(
     wildStart ? 2 : 0,
   )}`
     .replace(/[[\]\\/.]/g, '\\$&')
     .replace(/\*/g, '.*')}$`;
+  globToRegExpCache.set(glob, result);
+  return result;
 };
 
 /**

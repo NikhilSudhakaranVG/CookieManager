@@ -66,7 +66,7 @@ class ExpressionTable extends Component<ExpressionTableProps, EmptyState> {
     }
   }
 
-  public moveCaretToEnd(e: any) {
+  public moveCaretToEnd(e: React.FocusEvent<HTMLInputElement>) {
     const tempValue = e.target.value;
     e.target.value = '';
     e.target.value = tempValue;

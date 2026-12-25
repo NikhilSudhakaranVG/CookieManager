@@ -62,7 +62,7 @@ const onStartUp = async () => {
     } else {
       stateFromStorage = {};
     }
-  } catch (err) {
+  } catch {
     stateFromStorage = {};
   }
   store = createStore(stateFromStorage);

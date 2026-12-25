@@ -80,17 +80,24 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
     return storeId;
   }
 
+  /** Fetches all cookies for the expression's storeId/container. */
+  private async fetchAllCookiesForStore(): Promise<browser.cookies.CookieProperties[]> {
+    const { expression } = this.props;
+    return browser.cookies.getAll(
+      returnOptionalCookieAPIAttributes(this.props.state, {
+        storeId: this.toPublicStoreId(expression.storeId),
+      }),
+    );
+  }
+
   public async getAllCookies() {
     const { expression } = this.props;
     const exp = expression.expression;
     let cookies: browser.cookies.CookieProperties[] = [];
+
     if (exp.startsWith('/') && exp.endsWith('/')) {
-      // Treat expression as regular expression.  Get all cookies then regex domain.
-      const allCookies = await browser.cookies.getAll(
-        returnOptionalCookieAPIAttributes(this.props.state, {
-          storeId: this.toPublicStoreId(expression.storeId),
-        }),
-      );
+      // Treat expression as regular expression.  Get all cookies then filter.
+      const allCookies = await this.fetchAllCookiesForStore();
       if (exp.slice(1).startsWith('file:')) {
         // Regex with Local Directories
         const regExp = new RegExp(exp.slice(8, -1)); // take out file://
@@ -102,26 +109,18 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
         cookies = allCookies.filter((cookie) => regExp.test(cookie.domain));
       }
     } else if (exp.startsWith('file:')) {
-      const allCookies = await browser.cookies.getAll(
-        returnOptionalCookieAPIAttributes(this.props.state, {
-          storeId: this.toPublicStoreId(expression.storeId),
-        }),
-      );
+      const allCookies = await this.fetchAllCookiesForStore();
       const regExp = new RegExp(exp.slice(7)); // take out file://
       cookies = allCookies.filter(
         (cookie) => cookie.domain === '' && regExp.test(cookie.path),
       );
     } else {
-      let cidrEXP: [ipaddr.IPv4 | ipaddr.IPv6, number];
-      let allCookies;
+      let cidrEXP: [ipaddr.IPv4 | ipaddr.IPv6, number] | undefined;
+      let allCookies: browser.cookies.CookieProperties[] | undefined;
       try {
         // Check if expression was a CIDR Notation
         cidrEXP = ipaddr.parseCIDR(exp);
-        allCookies = await browser.cookies.getAll(
-          returnOptionalCookieAPIAttributes(this.props.state, {
-            storeId: this.toPublicStoreId(expression.storeId),
-          }),
-        );
+        allCookies = await this.fetchAllCookiesForStore();
       } catch {
         // Not valid CIDR.  Proceed with default fetch.  Also applies to IP Addresses with no CIDR.
         cookies = await browser.cookies.getAll(
@@ -131,7 +130,7 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
           }),
         );
       }
-      if (allCookies) {
+      if (allCookies && cidrEXP) {
         cookies = allCookies.filter((cookie) => {
           try {
             // eslint-disable-next-line @typescript-eslint/ban-ts-comment

@@ -12,9 +12,6 @@
  */
 
 declare module '*.json';
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore
-declare const global: any;
 declare const browserDetect: () => browserName;
 
 /**

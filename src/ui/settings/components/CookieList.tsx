@@ -13,11 +13,8 @@
 
 import * as React from 'react';
 import { connect } from 'react-redux';
-import { Dispatch } from 'redux';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { cadLog, getSetting } from '../../../services/Libs';
-import { SettingID } from '../../../typings/Global';
-import { ReduxAction } from '../../../typings/ReduxConstants';
 import IconButton from '../../common_components/IconButton';
 
 interface CookieEntry extends browser.cookies.Cookie {
@@ -33,13 +30,6 @@ interface WebsiteGroup {
   expanded: boolean;
 }
 
-interface SortState {
-  sortBy: 'name' | 'size';
-  sortOrder: 'asc' | 'desc';
-  withinGroupSortBy: 'name' | 'size';
-  withinGroupSortOrder: 'asc' | 'desc';
-}
-
 interface OwnProps {
   style?: React.CSSProperties;
 }
@@ -48,19 +38,30 @@ interface StateProps {
   debug: boolean;
 }
 
-interface DispatchProps {}
+interface CookieListState {
+  cookies: CookieEntry[];
+  groups: WebsiteGroup[];
+  searchTerm: string;
+  sortBy: 'name' | 'size';
+  sortOrder: 'asc' | 'desc';
+  withinGroupSortBy: 'name' | 'size';
+  withinGroupSortOrder: 'asc' | 'desc';
+  expandedGroups: Set<string>;
+  loading: boolean;
+  error: string;
+}
 
-type CookieListProps = OwnProps & StateProps & DispatchProps;
+type CookieListProps = OwnProps & StateProps;
 
-class CookieList extends React.Component<CookieListProps> {
-  public state = {
-    cookies: [] as CookieEntry[],
-    groups: [] as WebsiteGroup[],
+class CookieList extends React.Component<CookieListProps, CookieListState> {
+  public state: CookieListState = {
+    cookies: [],
+    groups: [],
     searchTerm: '',
-    sortBy: 'name' as 'name' | 'size',
-    sortOrder: 'asc' as 'asc' | 'desc',
-    withinGroupSortBy: 'name' as 'name' | 'size',
-    withinGroupSortOrder: 'asc' as 'asc' | 'desc',
+    sortBy: 'name',
+    sortOrder: 'asc',
+    withinGroupSortBy: 'name',
+    withinGroupSortOrder: 'asc',
     expandedGroups: new Set<string>(),
     loading: true,
     error: '',
@@ -72,7 +73,7 @@ class CookieList extends React.Component<CookieListProps> {
 
   /** Estimates cookie size based on name + value length (WebExtension API does not expose size). */
   private estimateCookieSize(cookie: browser.cookies.Cookie): number {
-    return (cookie.name.length + cookie.value.length) * 2; // UTF-16 bytes
+    return (cookie.name.length + cookie.value.length) * 2;
   }
 
   /** Formats bytes into a human-readable string. */
@@ -143,7 +144,10 @@ class CookieList extends React.Component<CookieListProps> {
 
     const groups: WebsiteGroup[] = Array.from(domainMap.entries()).map(
       ([domain, cookies]) => {
-        const totalSize = cookies.reduce((sum, c) => sum + this.estimateCookieSize(c), 0);
+        const totalSize = cookies.reduce(
+          (sum, c) => sum + this.estimateCookieSize(c),
+          0,
+        );
         return {
           domain,
           cookies,
@@ -171,7 +175,7 @@ class CookieList extends React.Component<CookieListProps> {
     const searchLower = searchTerm.toLowerCase().trim();
 
     // Filter groups by search term (domain match OR any cookie name match)
-    let filtered = groups.filter((g) => {
+    const filtered = groups.filter((g) => {
       if (!searchLower) return true;
       const domainMatch = g.domain.toLowerCase().includes(searchLower);
       const cookieMatch = g.cookies.some(
@@ -193,20 +197,22 @@ class CookieList extends React.Component<CookieListProps> {
 
     // Sort cookies within each group and compute displayed counts
     const result: WebsiteGroup[] = filtered.map((g) => {
-      let sortedCookies = [...g.cookies];
+      const sortedCookies = [...g.cookies];
       sortedCookies.sort((a, b) => {
         if (withinGroupSortBy === 'name') {
           const cmp = a.name.localeCompare(b.name);
           return withinGroupSortOrder === 'asc' ? cmp : -cmp;
         } else {
-          const cmp = this.estimateCookieSize(a) - this.estimateCookieSize(b);
+          const cmp =
+            this.estimateCookieSize(a) - this.estimateCookieSize(b);
           return withinGroupSortOrder === 'asc' ? cmp : -cmp;
         }
       });
 
-      const expanded =
+      const expanded = Boolean(
         expandedGroups.has(g.domain) ||
-        (searchLower && !expandedGroups.has(g.domain));
+          (searchLower && !expandedGroups.has(g.domain)),
+      );
 
       return {
         ...g,
@@ -259,7 +265,7 @@ class CookieList extends React.Component<CookieListProps> {
 
   /** Toggles group sort field. */
   public toggleGroupSort(field: 'name' | 'size'): void {
-    this.setState((prev) => {
+    this.setState((prev: CookieListState) => {
       if (prev.sortBy === field) {
         return {
           sortBy: field,
@@ -274,7 +280,7 @@ class CookieList extends React.Component<CookieListProps> {
 
   /** Toggles within-group sort field. */
   public toggleWithinGroupSort(field: 'name' | 'size'): void {
-    this.setState((prev) => {
+    this.setState((prev: CookieListState) => {
       if (prev.withinGroupSortBy === field) {
         return {
           withinGroupSortBy: field,
@@ -340,15 +346,6 @@ class CookieList extends React.Component<CookieListProps> {
       );
     }
 
-    const groupSortIcon =
-      sortOrder === 'asc' ? 'sort-alpha-up' : 'sort-alpha-down';
-    const groupSizeIcon =
-      sortOrder === 'asc' ? 'sort-amount-up' : 'sort-amount-down';
-    const withinSortIcon =
-      withinGroupSortOrder === 'asc' ? 'sort-alpha-up' : 'sort-alpha-down';
-    const withinSizeIcon =
-      withinGroupSortOrder === 'asc' ? 'sort-amount-up' : 'sort-amount-down';
-
     return (
       <div className="container-fluid">
         <h1>{browser.i18n.getMessage('cookieListTitleText')}</h1>
@@ -366,7 +363,9 @@ class CookieList extends React.Component<CookieListProps> {
               <input
                 type="text"
                 className="form-control"
-                placeholder={browser.i18n.getMessage('cookieListSearchPlaceholder')}
+                placeholder={browser.i18n.getMessage(
+                  'cookieListSearchPlaceholder',
+                )}
                 value={searchTerm}
                 onChange={(e) => this.handleSearchChange(e)}
               />
@@ -416,14 +415,16 @@ class CookieList extends React.Component<CookieListProps> {
             <div className="card bg-light">
               <div className="card-body">
                 <h5 className="card-title">
-                  {browser.i18n.getMessage('cookieListTotalWebsitesText', [
-                    groupCount.toString(),
-                  ])}
+                  {browser.i18n.getMessage(
+                    'cookieListTotalWebsitesText',
+                    [groupCount.toString()],
+                  )}
                 </h5>
                 <p className="card-text">
-                  {browser.i18n.getMessage('cookieListTotalCookiesText', [
-                    totalCookies.toString(),
-                  ])}
+                  {browser.i18n.getMessage(
+                    'cookieListTotalCookiesText',
+                    [totalCookies.toString()],
+                  )}
                 </p>
               </div>
             </div>
@@ -443,9 +444,14 @@ class CookieList extends React.Component<CookieListProps> {
             <div className="card bg-light">
               <div className="card-body">
                 <h5 className="card-title">
-                  {browser.i18n.getMessage('cookieListStoreCountText', [
-                    new Set(cookies.map((c) => c.storeId)).size.toString(),
-                  ])}
+                  {browser.i18n.getMessage(
+                    'cookieListStoreCountText',
+                    [
+                      new Set(
+                        cookies.map((c) => c.storeId),
+                      ).size.toString(),
+                    ],
+                  )}
                 </h5>
                 <p className="card-text">
                   {browser.i18n.getMessage('cookieListCookieStoresText')}
@@ -469,9 +475,9 @@ class CookieList extends React.Component<CookieListProps> {
                 <FontAwesomeIcon
                   icon={
                     sortBy === 'name'
-                      ? (sortOrder === 'asc'
-                          ? 'sort-alpha-up'
-                          : 'sort-alpha-down')
+                      ? sortOrder === 'asc'
+                        ? 'sort-alpha-up'
+                        : 'sort-alpha-down'
                       : 'sort-alpha-down'
                   }
                 />{' '}
@@ -493,9 +499,9 @@ class CookieList extends React.Component<CookieListProps> {
                 <FontAwesomeIcon
                   icon={
                     sortBy === 'size'
-                      ? (sortOrder === 'asc'
-                          ? 'sort-amount-up'
-                          : 'sort-amount-down')
+                      ? sortOrder === 'asc'
+                        ? 'sort-amount-up'
+                        : 'sort-amount-down'
                       : 'sort-amount-down'
                   }
                 />{' '}
@@ -589,19 +595,23 @@ class CookieList extends React.Component<CookieListProps> {
                             maxWidth: '60%',
                           }}
                         >
-                          {browser.i18n.getMessage('cookieListWebsiteLabel', [
-                            group.domain,
-                          ])}
+                          {browser.i18n.getMessage(
+                            'cookieListWebsiteLabel',
+                            [group.domain],
+                          )}
                         </strong>
                       </div>
                       <div
                         className="text-muted small ml-auto mt-1 mt-md-0"
                         style={{ whiteSpace: 'nowrap' }}
                       >
-                        {browser.i18n.getMessage('cookieListGroupStatsText', [
-                          group.cookieCount.toString(),
-                          group.formattedTotalSize,
-                        ])}
+                        {browser.i18n.getMessage(
+                          'cookieListGroupStatsText',
+                          [
+                            group.cookieCount.toString(),
+                            group.formattedTotalSize,
+                          ],
+                        )}
                       </div>
                     </div>
                     {group.expanded && (
@@ -860,6 +870,6 @@ const mapStateToProps = (state: State) => {
   };
 };
 
-const mapDispatchToProps = (dispatch: Dispatch<ReduxAction>) => ({});
+const mapDispatchToProps = () => ({});
 
 export default connect(mapStateToProps, mapDispatchToProps)(CookieList);

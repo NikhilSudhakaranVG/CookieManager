@@ -1142,5 +1142,177 @@
   "whiteListWordText": {
     "message": "Whitelist",
     "description": "Whitelist"
+  },
+  "cookieListLoadingText": {
+    "message": "Loading cookies...",
+    "description": "Shown while fetching cookies from all stores."
+  },
+  "cookieListErrorText": {
+    "message": "Failed to load cookies: $error$",
+    "description": "Shown when cookie fetch fails.",
+    "placeholders": {
+      "error": {
+        "content": "$1",
+        "example": "Network error"
+      }
+    }
+  },
+  "refreshText": {
+    "message": "Refresh",
+    "description": "Refresh the cookie list."
+  },
+  "cookieListTitleText": {
+    "message": "Cookies by Website",
+    "description": "Title of the Cookie List page."
+  },
+  "cookieListSearchPlaceholder": {
+    "message": "Search websites or cookies...",
+    "description": "Placeholder text for the cookie search field."
+  },
+  "clearSearchText": {
+    "message": "Clear search",
+    "description": "Clear the current search term."
+  },
+  "expandAllText": {
+    "message": "Expand All",
+    "description": "Expand all website groups."
+  },
+  "collapseAllText": {
+    "message": "Collapse All",
+    "description": "Collapse all website groups."
+  },
+  "cookieListTotalWebsitesText": {
+    "message": "Websites: $1",
+    "description": "Total number of unique websites with cookies.",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "15"
+      }
+    }
+  },
+  "cookieListTotalCookiesText": {
+    "message": "Total Cookies: $1",
+    "description": "Total count of all cookies.",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "123"
+      }
+    }
+  },
+  "cookieListTotalSizeText": {
+    "message": "Total Size: $1",
+    "description": "Estimated combined size of all cookies.",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "45 KB"
+      }
+    }
+  },
+  "cookieListStoreCountText": {
+    "message": "Cookie Stores: $1",
+    "description": "Number of cookie stores found.",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "cookieListCookieStoresText": {
+    "message": "Independent cookie storage jars",
+    "description": "Description of cookie stores count."
+  },
+  "sortByWebsiteText": {
+    "message": "Sort by Website",
+    "description": "Sort website groups by domain name."
+  },
+  "sortBySizeText": {
+    "message": "Sort by Size",
+    "description": "Sort website groups by combined cookie size."
+  },
+  "withinGroupSortText": {
+    "message": "Within group sort by: $1",
+    "description": "Label showing current within-group sort field.",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "Cookie Name"
+      }
+    }
+  },
+  "sortByCookieNameText": {
+    "message": "Cookie Name",
+    "description": "Sort cookies within a group by name."
+  },
+  "sortByCookieSizeText": {
+    "message": "Cookie Size",
+    "description": "Sort cookies within a group by estimated size."
+  },
+  "toggleWithinGroupSortText": {
+    "message": "Toggle sort order",
+    "description": "Toggle between ascending and descending order for within-group sorting."
+  },
+  "cookieListNoCookiesFoundText": {
+    "message": "No cookies found.",
+    "description": "Shown when no cookies exist in any store."
+  },
+  "cookieListWebsiteLabel": {
+    "message": "Website: $1",
+    "description": "Label for a website group header.",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "cookieListGroupStatsText": {
+    "message": "$1 cookies • $2",
+    "description": "Stats shown on website group header (count and total size).",
+    "placeholders": {
+      "1": {
+        "content": "$1",
+        "example": "5"
+      },
+      "2": {
+        "content": "$2",
+        "example": "12 KB"
+      }
+    }
+  },
+  "cookieListCookieNameHeader": {
+    "message": "Cookie Name",
+    "description": "Table header for cookie name column."
+  },
+  "cookieListCookieSizeHeader": {
+    "message": "Est. Size",
+    "description": "Table header for estimated cookie size column."
+  },
+  "cookieListSecureHeader": {
+    "message": "Secure",
+    "description": "Table header for secure flag column."
+  },
+  "cookieListSessionHeader": {
+    "message": "Session",
+    "description": "Table header for session cookie flag column."
+  },
+  "cookieListPathHeader": {
+    "message": "Path",
+    "description": "Table header for cookie path column."
+  },
+  "cookieListActionsHeader": {
+    "message": "Actions",
+    "description": "Table header for actions column."
+  },
+  "cookieListRemoveCookieText": {
+    "message": "Remove this cookie",
+    "description": "Tooltip for the remove cookie button."
+  },
+  "cookieListRemoveText": {
+    "message": "Remove",
+    "description": "Button text to remove a single cookie."
   }
 }

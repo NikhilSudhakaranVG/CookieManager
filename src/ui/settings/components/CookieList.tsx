@@ -14,6 +14,7 @@
 import * as React from 'react';
 import { connect } from 'react-redux';
 import { Dispatch } from 'redux';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { cadLog, getSetting } from '../../../services/Libs';
 import { SettingID } from '../../../typings/Global';
 import { ReduxAction } from '../../../typings/ReduxConstants';
@@ -69,6 +70,11 @@ class CookieList extends React.Component<CookieListProps> {
     await this.loadCookies();
   }
 
+  /** Estimates cookie size based on name + value length (WebExtension API does not expose size). */
+  private estimateCookieSize(cookie: browser.cookies.Cookie): number {
+    return (cookie.name.length + cookie.value.length) * 2; // UTF-16 bytes
+  }
+
   /** Formats bytes into a human-readable string. */
   private formatSize(bytes: number): string {
     if (bytes === 0) return '0 B';
@@ -91,10 +97,11 @@ class CookieList extends React.Component<CookieListProps> {
             storeId: store.id,
           });
           storeCookies.forEach((c) => {
+            const size = this.estimateCookieSize(c);
             allCookies.push({
               ...c,
-              formattedSize: this.formatSize(c.size || 0),
-            });
+              formattedSize: this.formatSize(size),
+            } as CookieEntry);
           });
         } catch (e) {
           cadLog(
@@ -136,7 +143,7 @@ class CookieList extends React.Component<CookieListProps> {
 
     const groups: WebsiteGroup[] = Array.from(domainMap.entries()).map(
       ([domain, cookies]) => {
-        const totalSize = cookies.reduce((sum, c) => sum + (c.size || 0), 0);
+        const totalSize = cookies.reduce((sum, c) => sum + this.estimateCookieSize(c), 0);
         return {
           domain,
           cookies,
@@ -153,7 +160,14 @@ class CookieList extends React.Component<CookieListProps> {
 
   /** Applies current sort, search, and expansion state to groups. */
   public applySortAndSearch(groups: WebsiteGroup[]): void {
-    const { searchTerm, sortBy, sortOrder, withinGroupSortBy, withinGroupSortOrder } = this.state;
+    const {
+      searchTerm,
+      sortBy,
+      sortOrder,
+      withinGroupSortBy,
+      withinGroupSortOrder,
+      expandedGroups,
+    } = this.state;
     const searchLower = searchTerm.toLowerCase().trim();
 
     // Filter groups by search term (domain match OR any cookie name match)
@@ -172,7 +186,6 @@ class CookieList extends React.Component<CookieListProps> {
         const cmp = a.domain.localeCompare(b.domain);
         return sortOrder === 'asc' ? cmp : -cmp;
       } else {
-        // sort by total size
         const cmp = a.totalSize - b.totalSize;
         return sortOrder === 'asc' ? cmp : -cmp;
       }
@@ -186,14 +199,14 @@ class CookieList extends React.Component<CookieListProps> {
           const cmp = a.name.localeCompare(b.name);
           return withinGroupSortOrder === 'asc' ? cmp : -cmp;
         } else {
-          const cmp = (a.size || 0) - (b.size || 0);
+          const cmp = this.estimateCookieSize(a) - this.estimateCookieSize(b);
           return withinGroupSortOrder === 'asc' ? cmp : -cmp;
         }
       });
 
       const expanded =
-        this.state.expandedGroups.has(g.domain) ||
-        (searchLower && !this.state.expandedGroups.has(g.domain));
+        expandedGroups.has(g.domain) ||
+        (searchLower && !expandedGroups.has(g.domain));
 
       return {
         ...g,
@@ -297,7 +310,10 @@ class CookieList extends React.Component<CookieListProps> {
     const { debug } = this.props;
 
     const totalCookies = cookies.length;
-    const totalSize = cookies.reduce((sum, c) => sum + (c.size || 0), 0);
+    const totalSize = cookies.reduce(
+      (sum, c) => sum + this.estimateCookieSize(c),
+      0,
+    );
     const groupCount = groups.length;
 
     if (loading) {
@@ -324,11 +340,14 @@ class CookieList extends React.Component<CookieListProps> {
       );
     }
 
-    const sortIcon = sortOrder === 'asc' ? 'sort-alpha-up' : 'sort-alpha-down';
-    const sizeIcon = sortOrder === 'asc' ? 'sort-amount-up' : 'sort-amount-down';
-    const groupSortIcon = sortBy === 'name' ? sortIcon : sizeIcon;
+    const groupSortIcon =
+      sortOrder === 'asc' ? 'sort-alpha-up' : 'sort-alpha-down';
+    const groupSizeIcon =
+      sortOrder === 'asc' ? 'sort-amount-up' : 'sort-amount-down';
     const withinSortIcon =
-      withinGroupSortBy === 'name' ? sortIcon : sizeIcon;
+      withinGroupSortOrder === 'asc' ? 'sort-alpha-up' : 'sort-alpha-down';
+    const withinSizeIcon =
+      withinGroupSortOrder === 'asc' ? 'sort-amount-up' : 'sort-amount-down';
 
     return (
       <div className="container-fluid">
@@ -393,7 +412,7 @@ class CookieList extends React.Component<CookieListProps> {
 
         {/* Summary stats */}
         <div className="row mb-3">
-          <div className="col-md-4">
+          <div className="col-12 col-md-4">
             <div className="card bg-light">
               <div className="card-body">
                 <h5 className="card-title">
@@ -409,7 +428,7 @@ class CookieList extends React.Component<CookieListProps> {
               </div>
             </div>
           </div>
-          <div className="col-md-4">
+          <div className="col-12 col-md-4">
             <div className="card bg-light">
               <div className="card-body">
                 <h5 className="card-title">
@@ -420,7 +439,7 @@ class CookieList extends React.Component<CookieListProps> {
               </div>
             </div>
           </div>
-          <div className="col-md-4">
+          <div className="col-12 col-md-4">
             <div className="card bg-light">
               <div className="card-body">
                 <h5 className="card-title">
@@ -438,16 +457,24 @@ class CookieList extends React.Component<CookieListProps> {
 
         {/* Sort controls */}
         <div className="row mb-3">
-          <div className="col-md-12">
-            <div className="btn-group btn-group-toggle">
+          <div className="col-12 col-md-12">
+            <div className="btn-group btn-group-toggle d-flex flex-wrap">
               <button
-                className={`btn btn-outline-secondary ${
+                className={`btn btn-outline-secondary btn-sm ${
                   sortBy === 'name' ? 'active' : ''
                 }`}
                 onClick={() => this.toggleGroupSort('name')}
                 title={browser.i18n.getMessage('sortByWebsiteText')}
               >
-                <FontAwesomeIcon icon="sort-alpha-down" />{' '}
+                <FontAwesomeIcon
+                  icon={
+                    sortBy === 'name'
+                      ? (sortOrder === 'asc'
+                          ? 'sort-alpha-up'
+                          : 'sort-alpha-down')
+                      : 'sort-alpha-down'
+                  }
+                />{' '}
                 {browser.i18n.getMessage('sortByWebsiteText')}
                 {' '}
                 <span
@@ -457,13 +484,21 @@ class CookieList extends React.Component<CookieListProps> {
                 </span>
               </button>
               <button
-                className={`btn btn-outline-secondary ${
+                className={`btn btn-outline-secondary btn-sm ${
                   sortBy === 'size' ? 'active' : ''
                 }`}
                 onClick={() => this.toggleGroupSort('size')}
                 title={browser.i18n.getMessage('sortBySizeText')}
               >
-                <FontAwesomeIcon icon="sort-amount-down" />{' '}
+                <FontAwesomeIcon
+                  icon={
+                    sortBy === 'size'
+                      ? (sortOrder === 'asc'
+                          ? 'sort-amount-up'
+                          : 'sort-amount-down')
+                      : 'sort-amount-down'
+                  }
+                />{' '}
                 {browser.i18n.getMessage('sortBySizeText')}
                 {' '}
                 <span
@@ -473,24 +508,27 @@ class CookieList extends React.Component<CookieListProps> {
                 </span>
               </button>
             </div>
-            {' '}
-            <span className="text-muted small ml-2">
-              {browser.i18n.getMessage('withinGroupSortText', [
-                withinGroupSortBy === 'name'
-                  ? browser.i18n.getMessage('sortByCookieNameText')
-                  : browser.i18n.getMessage('sortByCookieSizeText'),
-              ])}
-            </span>
-            {' '}
-            <button
-              className="btn btn-sm btn-outline-secondary"
-              onClick={() => this.toggleWithinGroupSort(
-                withinGroupSortBy === 'name' ? 'size' : 'name',
-              )}
-              title={browser.i18n.getMessage('toggleWithinGroupSortText')}
-            >
-              <FontAwesomeIcon icon="random" />
-            </button>
+            <div className="mt-2 mt-md-0 d-flex align-items-center">
+              <span className="text-muted small mr-2">
+                {browser.i18n.getMessage('withinGroupSortText', [
+                  withinGroupSortBy === 'name'
+                    ? browser.i18n.getMessage('sortByCookieNameText')
+                    : browser.i18n.getMessage('sortByCookieSizeText'),
+                ])}
+              </span>
+              {' '}
+              <button
+                className="btn btn-sm btn-outline-secondary"
+                onClick={() =>
+                  this.toggleWithinGroupSort(
+                    withinGroupSortBy === 'name' ? 'size' : 'name',
+                  )
+                }
+                title={browser.i18n.getMessage('toggleWithinGroupSortText')}
+              >
+                <FontAwesomeIcon icon="random" />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -519,27 +557,47 @@ class CookieList extends React.Component<CookieListProps> {
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
+                        padding: '0.75rem 1rem',
+                        flexWrap: 'wrap',
                       }}
                       onClick={() => this.toggleGroup(group.domain)}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center' }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          minWidth: '0',
+                        }}
+                      >
                         <span
                           className={
                             group.expanded
                               ? 'expand-icon mr-2 text-primary'
                               : 'expand-icon mr-2 text-muted'
                           }
-                          style={{ userSelect: 'none' }}
+                          style={{ userSelect: 'none', fontSize: '0.9rem' }}
                         >
                           {group.expanded ? '▼' : '▶'}
                         </span>
-                        <strong>
+                        <strong
+                          style={{
+                            fontSize: '1rem',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            display: 'inline-block',
+                            maxWidth: '60%',
+                          }}
+                        >
                           {browser.i18n.getMessage('cookieListWebsiteLabel', [
                             group.domain,
                           ])}
                         </strong>
                       </div>
-                      <div className="text-muted small">
+                      <div
+                        className="text-muted small ml-auto mt-1 mt-md-0"
+                        style={{ whiteSpace: 'nowrap' }}
+                      >
                         {browser.i18n.getMessage('cookieListGroupStatsText', [
                           group.cookieCount.toString(),
                           group.formattedTotalSize,
@@ -552,7 +610,7 @@ class CookieList extends React.Component<CookieListProps> {
                           <table className="table table-sm table-hover mb-0">
                             <thead className="thead-light">
                               <tr>
-                                <th style={{ width: '25%' }}>
+                                <th style={{ width: '30%', minWidth: '150px' }}>
                                   <button
                                     className="btn btn-link btn-sm text-dark p-0"
                                     onClick={() =>
@@ -575,7 +633,13 @@ class CookieList extends React.Component<CookieListProps> {
                                     )}
                                   </button>
                                 </th>
-                                <th style={{ width: '20%' }} className="text-center">
+                                <th
+                                  style={{
+                                    width: '15%',
+                                    minWidth: '80px',
+                                  }}
+                                  className="text-center"
+                                >
                                   <button
                                     className="btn btn-link btn-sm text-dark p-0"
                                     onClick={() =>
@@ -598,25 +662,62 @@ class CookieList extends React.Component<CookieListProps> {
                                     )}
                                   </button>
                                 </th>
-                                <th style={{ width: '15%' }} className="text-center">
-                                  {browser.i18n.getMessage('cookieListSecureHeader')}
+                                <th
+                                  style={{
+                                    width: '10%',
+                                    minWidth: '70px',
+                                  }}
+                                  className="text-center"
+                                >
+                                  {browser.i18n.getMessage(
+                                    'cookieListSecureHeader',
+                                  )}
                                 </th>
-                                <th style={{ width: '15%' }} className="text-center">
-                                  {browser.i18n.getMessage('cookieListSessionHeader')}
+                                <th
+                                  style={{
+                                    width: '10%',
+                                    minWidth: '70px',
+                                  }}
+                                  className="text-center"
+                                >
+                                  {browser.i18n.getMessage(
+                                    'cookieListSessionHeader',
+                                  )}
                                 </th>
-                                <th style={{ width: '15%' }} className="text-center">
-                                  {browser.i18n.getMessage('cookieListPathHeader')}
+                                <th style={{ width: '20%', minWidth: '100px' }}>
+                                  {browser.i18n.getMessage(
+                                    'cookieListPathHeader',
+                                  )}
                                 </th>
-                                <th style={{ width: '10%' }} className="text-right">
-                                  {browser.i18n.getMessage('cookieListActionsHeader')}
+                                <th
+                                  style={{
+                                    width: '15%',
+                                    minWidth: '80px',
+                                  }}
+                                  className="text-right"
+                                >
+                                  {browser.i18n.getMessage(
+                                    'cookieListActionsHeader',
+                                  )}
                                 </th>
                               </tr>
                             </thead>
                             <tbody>
                               {group.cookies.map((cookie) => (
-                                <tr key={`${group.domain}-${cookie.name}-${cookie.path}`}>
+                                <tr
+                                  key={`${group.domain}-${cookie.name}-${cookie.path}`}
+                                >
                                   <td>
-                                    <span title={cookie.name}>
+                                    <span
+                                      title={cookie.name}
+                                      style={{
+                                        whiteSpace: 'nowrap',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis',
+                                        display: 'block',
+                                        maxWidth: '200px',
+                                      }}
+                                    >
                                       {cookie.name.length > 40
                                         ? cookie.name.slice(0, 37) + '...'
                                         : cookie.name}
@@ -628,27 +729,48 @@ class CookieList extends React.Component<CookieListProps> {
                                   <td className="text-center">
                                     {cookie.secure ? (
                                       <span className="text-success">
-                                        <FontAwesomeIcon icon="check" />
+                                        <FontAwesomeIcon
+                                          icon="check"
+                                          size="sm"
+                                        />
                                       </span>
                                     ) : (
                                       <span className="text-muted">
-                                        <FontAwesomeIcon icon="times" />
+                                        <FontAwesomeIcon
+                                          icon="times"
+                                          size="sm"
+                                        />
                                       </span>
                                     )}
                                   </td>
                                   <td className="text-center">
                                     {cookie.session ? (
                                       <span className="text-info">
-                                        <FontAwesomeIcon icon="clock" />
+                                        <FontAwesomeIcon
+                                          icon="clock"
+                                          size="sm"
+                                        />
                                       </span>
                                     ) : (
                                       <span className="text-muted">
-                                        <FontAwesomeIcon icon="times" />
+                                        <FontAwesomeIcon
+                                          icon="times"
+                                          size="sm"
+                                        />
                                       </span>
                                     )}
                                   </td>
                                   <td>
-                                    <span title={cookie.path}>
+                                    <span
+                                      title={cookie.path}
+                                      style={{
+                                        whiteSpace: 'nowrap',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis',
+                                        display: 'block',
+                                        maxWidth: '180px',
+                                      }}
+                                    >
                                       {cookie.path.length > 25
                                         ? cookie.path.slice(0, 22) + '...'
                                         : cookie.path}

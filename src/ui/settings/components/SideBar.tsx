@@ -32,6 +32,10 @@ const sideBarTabs = [
     tabText: browser.i18n.getMessage('expressionListText'),
   },
   {
+    tabId: 'tabCookieList',
+    tabText: browser.i18n.getMessage('cookieListTitleText'),
+  },
+  {
     tabId: 'tabCleanupLog',
     tabText: browser.i18n.getMessage('cleanupLogText'),
   },

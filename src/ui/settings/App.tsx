@@ -15,6 +15,7 @@ import { connect } from 'react-redux';
 import ErrorBoundary from '../common_components/ErrorBoundary';
 import About from './components/About';
 import ActivityLog from './components/ActivityLog';
+import CookieList from './components/CookieList';
 import Expressions from './components/Expressions';
 import Settings from './components/Settings';
 import SideBar from './components/SideBar';
@@ -73,6 +74,7 @@ class App extends Component<OwnProps> {
             {activeTab === 'tabWelcome' ? <Welcome /> : ''}
             {activeTab === 'tabSettings' ? <Settings /> : ''}
             {activeTab === 'tabExpressionList' ? <Expressions /> : ''}
+            {activeTab === 'tabCookieList' ? <CookieList /> : ''}
             {activeTab === 'tabCleanupLog' ? <ActivityLog /> : ''}
             {activeTab === 'tabAbout' ? <About /> : ''}
           </div>
